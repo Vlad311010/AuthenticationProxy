@@ -100,7 +100,7 @@ namespace Infrastructure.Migrations
                     b.Property<int?>("ReplacedByTokenId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("RevokedAt")
+                    b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("SessionId")

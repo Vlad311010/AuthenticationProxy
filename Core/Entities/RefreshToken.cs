@@ -6,7 +6,7 @@ public partial class RefreshToken
 
     public string Hash { get; set; } = null!;
 
-    public string? RevokedAt { get; set; }
+    public DateTimeOffset? RevokedAt { get; set; }
 
     public DateTimeOffset ExpiresAt { get; set; }
 
