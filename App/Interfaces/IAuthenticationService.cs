@@ -1,9 +1,10 @@
-﻿using App.Models.Queries;
+﻿using App.Models.Dtos;
+using App.Models.Queries;
 
 namespace App.Interfaces
 {
     public interface IAuthenticationService
     {
-        Task<bool> Authenticate(AuthenticationQuery query);
+        Task<AuthenticationResultDto> AuthenticateAsync(AuthenticationQuery query);
     }
 }
