@@ -15,10 +15,21 @@ builder.Services.AddControllers();
 builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("AuthenticationProxy"));
 
+/*builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Frontend", policy =>
+    {
+        policy
+            .WithOrigins("https://app.example.com")
+            .AllowCredentials()
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});*/
+
 builder.Services.AddDbContext<UsersContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Users"))
 );
-
 
 var jwtSection = builder.Configuration.GetSection(JwtParameters.SectionName);
 var jwtParameters = jwtSection.Get<JwtParameters>()
@@ -55,6 +66,7 @@ builder.Services
 builder.Services.AddAuthorization();
 
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+builder.Services.AddHttpContextAccessor();
 
 builder.Services.InjectApp();
 builder.Services.InjectInfrastructure();

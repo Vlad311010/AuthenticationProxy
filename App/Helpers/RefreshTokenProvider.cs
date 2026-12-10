@@ -3,7 +3,7 @@ using System.Text;
 
 namespace App.Helpers
 {
-    internal static class RefreshTokenGenerator
+    internal static class RefreshTokenProvider
     {
         public static string GenerateRefreshToken()
         {

@@ -1,4 +1,5 @@
-﻿using Api.Helpers;
+﻿using Api.Contants;
+using Api.Helpers;
 using App.Exceptions;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
@@ -82,6 +83,12 @@ namespace Api.Middlewares
                 DuplicateAccountLoginException =>
                     (StatusCodes.Status409Conflict, "/problems/duplicate-account-login", "Login already occupied"),
 
+                InvalidRefreshTokenException =>
+                    (StatusCodes.Status401Unauthorized, "/problems/invalid-authenticationv-token", "Invalid authentication token"),
+
+                InvalidSessionException =>
+                    (StatusCodes.Status401Unauthorized, "/problems/invalid-session", "Invalid session"),
+
                 _ =>
                     (StatusCodes.Status500InternalServerError, null, "Internal server error"),
             };
@@ -89,6 +96,14 @@ namespace Api.Middlewares
             ProblemDetails problem;
             switch (exception)
             {
+                case InvalidSessionException:
+                case InvalidRefreshTokenException:
+                    context.Response.Cookies.Delete(HttpConstants.RefreshTokenCookie, new CookieOptions
+                    {
+                        Path = HttpConstants.RefreshTokenCookiePath
+                    });
+                    goto default;
+
                 default:
                     problem = ProblemDetailsBuilder.GenericProblem(title, type, statusCode, statusCode == 500 ? "An unexpected error occurred." : title);
                     break;

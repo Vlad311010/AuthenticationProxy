@@ -1,12 +1,15 @@
 ﻿using App.Configs;
+using App.Exceptions;
 using App.Extensions;
 using App.Helpers;
 using App.Interfaces;
+using App.Models.Commands;
 using App.Models.Dtos;
 using App.Models.Queries;
 using App.Validators;
 using Core.Entities;
 using FluentValidation;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -17,6 +20,7 @@ namespace App.Services
         IPasswordHasher passwordService,
         IJwtProvider jwtProvider,
         TimeProvider timeProvider,
+        IHttpContextAccessor httpContextAccessor,
         IOptions<JwtParameters> jwtOptions) : IAuthenticationService
     {
         TimeSpan defaultSessionLifeTime = new TimeSpan(30, 0, 0, 0);
@@ -38,29 +42,49 @@ namespace App.Services
                 throw new Exception(); // TODO: invalid credentials
             }
 
-            (Session session, NewRefreshTokenDto refreshTokenDto) = await CreateSessionAsync(account.Id);
+            (Session session, RefreshTokenDto refreshTokenDto) = await CreateSessionAsync(account.Id);
             await context.SaveChangesAsync();
 
             TokenClaimsDto claims = new(account.Id, account.Login, account.Role.Name, session.Id);
             AccessTokenDto accessTokenDto = jwtProvider.GenerateAccessToken(claims, jwtOptions.Value);
+
             return new AuthenticationResultDto(accessTokenDto, refreshTokenDto);
-
-
-            /*
-            // session handling logic
-            /// check existing refrest token 
-            /// 1. valid
-            /// - check session
-            /// - 1. valid
-            /// - - refresh session + update it
-            /// - 2 invalid
-            /// - - invalidate related refresh tokens, create new session. GOTO (A) token creation 
-            /// 2. invalid
-            /// - (A) create new refresh token, swap with old, update session data (attach token)
-            */
         }
 
-        private async Task<(Session, NewRefreshTokenDto)> CreateSessionAsync(int accountId)
+        public async Task<AuthenticationResultDto> RefreshSessionAsync(RefreshTokenCommand command)
+        {
+            string tokenHash = RefreshTokenProvider.HashRefreshToken(command.refreshToken);
+            RefreshToken? token = await context.RefreshTokens
+                .Include(x => x.Session)
+                .ThenInclude(x => x.Account)
+                .ThenInclude(x => x.Role)
+                .Where(x => x.Hash == tokenHash).SingleOrDefaultAsync();
+
+
+            DateTimeOffset timeStamp = timeProvider.GetUtcNow();
+            if (token is null || token.RevokedAt.HasValue || token.ExpiresAt <= timeStamp)
+            {
+                throw new InvalidRefreshTokenException(tokenHash);
+            }
+            else if (token.Session.RevokedAt.HasValue || token.Session.ExpiresAt <= timeStamp)
+            {
+                token.RevokedAt ??= timeStamp;
+                await context.SaveChangesAsync();
+
+                throw new InvalidSessionException(token.SessionId);
+            }
+
+            Account account = token.Session.Account;
+            TokenClaimsDto claims = new(account.Id, account.Login, account.Role.Name, token.Session.Id);
+            AccessTokenDto accessTokenDto = jwtProvider.GenerateAccessToken(claims, jwtOptions.Value);
+
+            RefreshTokenDto refreshTokenDto = await RotateTokenAsync(token, token.Session);
+            await context.SaveChangesAsync();
+
+            return new AuthenticationResultDto(accessTokenDto, refreshTokenDto);
+        }
+
+        private async Task<(Session, RefreshTokenDto)> CreateSessionAsync(int accountId)
         {
             DateTimeOffset timestamp = timeProvider.GetUtcNow();
             Session session = new Session()
@@ -72,17 +96,16 @@ namespace App.Services
                 ExpiresAt = timestamp.Add(defaultSessionLifeTime),
                 RevokedAt = null,
 
-                DeviceName = null,
-                UserAgent = null,
-                IpAddress = null
+                UserAgent = UserAgent,
+                IpAddress = IpAddress
             };
 
             await context.Sessions.AddAsync(session);
 
-            string refreshTokenString = RefreshTokenGenerator.GenerateRefreshToken();
+            string refreshTokenString = RefreshTokenProvider.GenerateRefreshToken();
             RefreshToken refreshToken = new RefreshToken()
             {
-                Hash = RefreshTokenGenerator.HashRefreshToken(refreshTokenString),
+                Hash = RefreshTokenProvider.HashRefreshToken(refreshTokenString),
                 Session = session,
                 CreatedAt = timestamp,
                 UpdatedAt = timestamp,
@@ -95,5 +118,35 @@ namespace App.Services
 
             return (session, new(refreshTokenString, refreshToken.ExpiresAt));
         }
+
+        private async Task<RefreshTokenDto> RotateTokenAsync(RefreshToken refreshToken, Session session)
+        {
+            DateTimeOffset timestamp = timeProvider.GetUtcNow();
+
+            string refreshTokenString = RefreshTokenProvider.GenerateRefreshToken();
+            RefreshToken newRefreshToken = new RefreshToken()
+            {
+                Hash = RefreshTokenProvider.HashRefreshToken(refreshTokenString),
+                Session = session,
+                CreatedAt = timestamp,
+                UpdatedAt = timestamp,
+                ExpiresAt = timestamp.Add(refreshTokenLifeTime),
+                RevokedAt = null,
+                ReplacedByTokenId = null,
+            };
+
+            refreshToken.RevokedAt = timestamp;
+            refreshToken.UpdatedAt = timestamp;
+            refreshToken.ReplacedByToken = newRefreshToken;
+
+            session.LastUsedAt = timestamp;
+            session.UpdatedAt = timestamp;
+
+            return new(refreshTokenString, refreshToken.ExpiresAt);
+        }
+
+        private string? UserAgent => httpContextAccessor.HttpContext?.Request.Headers["UserAgent"];
+
+        private string? IpAddress => httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
     }
 }
