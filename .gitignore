@@ -363,3 +363,4 @@ MigrationBackup/
 FodyWeavers.xsd
 *.ps1
 /Api/appsettings.Development.json
+/internal-private-key.pem

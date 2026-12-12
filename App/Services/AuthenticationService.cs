@@ -18,13 +18,14 @@ namespace App.Services
     public class AuthenticationService(
         IUsersDbContext context,
         IPasswordHasher passwordService,
-        IJwtProvider jwtProvider,
+        IAccessTokenProvider jwtProvider,
         TimeProvider timeProvider,
         IHttpContextAccessor httpContextAccessor,
-        IOptions<JwtParameters> jwtOptions) : IAuthenticationService
+        IOptionsMonitor<JwtParameters> jwtOptions,
+        IOptions<SessionParameters> sessionOptions) : IAuthenticationService
     {
-        TimeSpan defaultSessionLifeTime = new TimeSpan(30, 0, 0, 0);
-        TimeSpan refreshTokenLifeTime = new TimeSpan(7, 0, 0, 0);
+        private readonly JwtParameters jwtOptions = jwtOptions.Get(JwtParameters.JwtSectionName);
+        private readonly SessionParameters sessionOptions = sessionOptions.Value;
 
         public async Task<AuthenticationResultDto> AuthenticateAsync(AuthenticationQuery query)
         {
@@ -46,7 +47,7 @@ namespace App.Services
             await context.SaveChangesAsync();
 
             TokenClaimsDto claims = new(account.Id, account.Login, account.Role.Name, session.Id);
-            AccessTokenDto accessTokenDto = jwtProvider.GenerateAccessToken(claims, jwtOptions.Value);
+            AccessTokenDto accessTokenDto = jwtProvider.GenerateAccessToken(claims, jwtOptions);
 
             return new AuthenticationResultDto(accessTokenDto, refreshTokenDto);
         }
@@ -76,7 +77,7 @@ namespace App.Services
 
             Account account = token.Session.Account;
             TokenClaimsDto claims = new(account.Id, account.Login, account.Role.Name, token.Session.Id);
-            AccessTokenDto accessTokenDto = jwtProvider.GenerateAccessToken(claims, jwtOptions.Value);
+            AccessTokenDto accessTokenDto = jwtProvider.GenerateAccessToken(claims, jwtOptions);
 
             RefreshTokenDto refreshTokenDto = await RotateTokenAsync(token, token.Session);
             await context.SaveChangesAsync();
@@ -93,7 +94,7 @@ namespace App.Services
                 CreatedAt = timestamp,
                 LastUsedAt = timestamp,
                 UpdatedAt = timestamp,
-                ExpiresAt = timestamp.Add(defaultSessionLifeTime),
+                ExpiresAt = timestamp.Add(sessionOptions.SessionLifetime),
                 RevokedAt = null,
 
                 UserAgent = UserAgent,
@@ -109,7 +110,7 @@ namespace App.Services
                 Session = session,
                 CreatedAt = timestamp,
                 UpdatedAt = timestamp,
-                ExpiresAt = timestamp.Add(refreshTokenLifeTime),
+                ExpiresAt = timestamp.Add(sessionOptions.RefreshTokenLifetime),
                 RevokedAt = null,
                 ReplacedByTokenId = null,
             };
@@ -130,7 +131,7 @@ namespace App.Services
                 Session = session,
                 CreatedAt = timestamp,
                 UpdatedAt = timestamp,
-                ExpiresAt = timestamp.Add(refreshTokenLifeTime),
+                ExpiresAt = timestamp.Add(sessionOptions.RefreshTokenLifetime),
                 RevokedAt = null,
                 ReplacedByTokenId = null,
             };

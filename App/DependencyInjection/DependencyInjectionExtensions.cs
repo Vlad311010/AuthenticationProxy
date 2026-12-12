@@ -12,8 +12,10 @@ namespace App.DependencyInjection
             services.AddTransient<IUsersService, UsersService>();
             services.AddTransient<IPasswordHasher, PasswordHasher>();
             services.AddTransient<IAuthenticationService, AuthenticationService>();
-            services.AddTransient<IJwtProvider, JwtProvider>();
             services.AddTransient<IRolesService, RolesService>();
+
+            services.AddSingleton<IAccessTokenProvider, JwtProvider>();
+            services.AddSingleton<IInternalTokenProvider, InternalJwtProvider>();
         }
     }
 }

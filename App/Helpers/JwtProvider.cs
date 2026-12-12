@@ -9,9 +9,8 @@ using System.Text;
 
 namespace App.Helpers
 {
-    internal class JwtProvider(TimeProvider timeProvider) : IJwtProvider
+    internal class JwtProvider(TimeProvider timeProvider) : IAccessTokenProvider
     {
-        TimeSpan tokenLifeTime = new TimeSpan(0, 15, 0);
         public AccessTokenDto GenerateAccessToken(TokenClaimsDto claimsDto, JwtParameters jwtParameters)
         {
             var claims = new[]
@@ -31,7 +30,7 @@ namespace App.Helpers
                 SecurityAlgorithms.HmacSha256
             );
 
-            DateTimeOffset expiresAt = timeProvider.GetUtcNow().Add(tokenLifeTime);
+            DateTimeOffset expiresAt = timeProvider.GetUtcNow().Add(jwtParameters.Lifetime);
             var token = new JwtSecurityToken(
                 issuer: jwtParameters.Issuer,
                 audience: jwtParameters.Audience,

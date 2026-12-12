@@ -5,13 +5,14 @@ using App.Interfaces;
 using App.Models.Commands;
 using App.Models.Dtos;
 using App.Models.Queries;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers
 {
-    [ApiController]
     public class AuthenticationController(IAuthenticationService authenticationService, TimeProvider timeProvider) : BaseController
     {
+        [AllowAnonymous]
         [HttpPost("login")]
         [ProducesResponseType<AuthententicationResponseModel>(StatusCodes.Status200OK)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
@@ -29,6 +30,7 @@ namespace Api.Controllers
             ));
         }
 
+        [AllowAnonymous]
         [HttpPost("refresh")]
         [ProducesResponseType<AuthententicationResponseModel>(StatusCodes.Status200OK)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
@@ -55,8 +57,6 @@ namespace Api.Controllers
         public IActionResult Logout()
         {
             return Ok("Log Out");
-
-
         }
 
         private void WriteRefreshTokenCookies(RefreshTokenDto refreshToken)

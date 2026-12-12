@@ -3,7 +3,7 @@ using App.Models.Dtos;
 
 namespace App.Interfaces
 {
-    public interface IJwtProvider
+    public interface IAccessTokenProvider
     {
         AccessTokenDto GenerateAccessToken(TokenClaimsDto claimsDto, JwtParameters jwtParameters);
     }
