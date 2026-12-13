@@ -1,3 +1,4 @@
+using Api.Configs;
 using Api.Extensions;
 using Api.Helpers;
 using Api.Middlewares;
@@ -14,17 +15,21 @@ builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("AuthenticationProxy"))
     .AddTransforms<InternalTokenTransformProvider>();
 
-/*builder.Services.AddCors(options =>
+var allowedOrigins = builder.Configuration
+    .GetSection(CorsParameters.SectionName)
+    .Get<string[]>() ?? [];
+
+builder.Services.AddCors(options =>
 {
-    options.AddPolicy("Frontend", policy =>
+    options.AddPolicy("frontend", policy =>
     {
         policy
-            .WithOrigins("https://app.example.com")
+            .WithOrigins(allowedOrigins)
             .AllowCredentials()
             .AllowAnyHeader()
             .AllowAnyMethod();
     });
-});*/
+});
 
 
 builder.Services.AddDbContext<UsersContext>(options =>

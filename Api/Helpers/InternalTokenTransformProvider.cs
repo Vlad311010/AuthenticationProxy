@@ -22,7 +22,7 @@ namespace Api.Helpers
 
         public void Apply(TransformBuilderContext context)
         {
-            if (context.Route.RouteId != "backend")
+            if (context.Route.RouteId != "backend-route")
                 return;
 
             context.AddRequestTransform(transformContext =>

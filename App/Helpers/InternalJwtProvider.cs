@@ -14,7 +14,7 @@ namespace App.Helpers
         public AccessTokenDto GenerateAccessToken(TokenClaimsDto claimsDto, JwtParameters jwtParameters)
         {
             var rsa = RSA.Create();
-            rsa.ImportFromPem(File.ReadAllText("internal-private-key.pem"));
+            rsa.ImportFromPem(File.ReadAllText("../internal-private-key.pem"));
             var signingKey = new RsaSecurityKey(rsa);
 
             var claims = new[]
@@ -31,14 +31,14 @@ namespace App.Helpers
             );
 
             DateTimeOffset timestamp = timeProvider.GetUtcNow();
-            DateTimeOffset expiresAt = timestamp.Add(jwtParameters.Lifetime).DateTime;
+            DateTimeOffset expiresAt = timestamp.Add(jwtParameters.Lifetime);
 
             var token = new JwtSecurityToken(
                 issuer: jwtParameters.Issuer,
                 audience: jwtParameters.Audience,
                 claims: claims,
-                expires: expiresAt.DateTime,
-                notBefore: timestamp.DateTime,
+                expires: expiresAt.UtcDateTime,
+                notBefore: timestamp.UtcDateTime,
                 signingCredentials: credentials
             );
 
