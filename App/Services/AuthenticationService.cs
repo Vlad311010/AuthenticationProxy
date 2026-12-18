@@ -85,6 +85,37 @@ namespace App.Services
             return new AuthenticationResultDto(accessTokenDto, refreshTokenDto);
         }
 
+        public async Task LogoutAsync(RefreshTokenCommand command)
+        {
+            string tokenHash = RefreshTokenProvider.HashRefreshToken(command.refreshToken);
+            RefreshToken? token = await context.RefreshTokens
+                .Include(x => x.Session)
+                .ThenInclude(x => x.Account)
+                .ThenInclude(x => x.Role)
+                .Where(x => x.Hash == tokenHash).SingleOrDefaultAsync();
+
+            DateTimeOffset timeStamp = timeProvider.GetUtcNow();
+            if (token is null || token.RevokedAt.HasValue || token.ExpiresAt <= timeStamp)
+            {
+                return;
+            }
+            else if (token.Session.RevokedAt.HasValue || token.Session.ExpiresAt <= timeStamp)
+            {
+                token.RevokedAt ??= timeStamp;
+                await context.SaveChangesAsync();
+
+                return;
+            }
+
+            token.RevokedAt = timeStamp;
+            token.UpdatedAt = timeStamp;
+
+            token.Session.RevokedAt = timeStamp;
+            token.Session.UpdatedAt = timeStamp;
+
+            await context.SaveChangesAsync();
+        }
+
         private async Task<(Session, RefreshTokenDto)> CreateSessionAsync(int accountId)
         {
             DateTimeOffset timestamp = timeProvider.GetUtcNow();

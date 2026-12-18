@@ -36,7 +36,7 @@ namespace Api.Controllers
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> Refresh()
         {
-            if (!Request.Cookies.TryGetValue(HttpConstants.RefreshTokenCookie, out string? refreshToken) || string.IsNullOrEmpty(refreshToken))
+            if (!TryGetRefreshTokenCookie(out string? refreshToken))
             {
                 return Unauthorized();
             }
@@ -54,9 +54,23 @@ namespace Api.Controllers
         }
 
         [HttpPost("logout")]
+        [ProducesResponseType<AuthententicationResponseModel>(StatusCodes.Status204NoContent)]
         public IActionResult Logout()
         {
-            return Ok("Log Out");
+            if (!TryGetRefreshTokenCookie(out string? refreshToken))
+            {
+                return Unauthorized();
+            }
+
+            RefreshTokenCommand command = new(refreshToken);
+            authenticationService.LogoutAsync(command);
+
+            Response.Cookies.Delete(HttpConstants.RefreshTokenCookie, new CookieOptions
+            {
+                Path = HttpConstants.RefreshTokenCookiePath
+            });
+
+            return NoContent();
         }
 
         private void WriteRefreshTokenCookies(RefreshTokenDto refreshToken)
